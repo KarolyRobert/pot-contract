@@ -13,9 +13,10 @@ access(all) contract GameNFT: NonFungibleToken {
     access(all) event changeNFT(id:UInt64,prevChangeBlock:UInt64?,changeBlock:UInt64,changeEpoch:UInt64,kind:String,data:[String])
 
     access(all) entitlement Equip
+    access(all) entitlement Protect
 
     access(all) var mintedCount:UInt64
-    access(all) var totalSupply:UInt64
+    //access(all) var totalSupply:UInt64
 
     /// Standard Paths
     access(all) let CollectionStoragePath: StoragePath
@@ -24,10 +25,19 @@ access(all) contract GameNFT: NonFungibleToken {
 
     access(account) let minter: @Minter
 
+    access(all) resource interface Protectable {
+        access(all) var protected: Bool
+
+        access(contract) fun setProtected(protected: Bool) {
+            self.protected = protected
+        }
+    }
+
     access(all) resource interface INFT:NonFungibleToken.NFT {
         access(all) let id:UInt64
         access(all) let category:String
         access(all) let type:String
+        access(all) var currentOwner:Address
         access(all) var changeBlock:UInt64
         access(all) var changeEpoch:UInt64
 
@@ -43,11 +53,18 @@ access(all) contract GameNFT: NonFungibleToken {
             ]
         }
 
+        
+
         access(account) fun change(kind:String,data:[String]) {
             let prevChange = self.changeBlock
             self.changeBlock = getCurrentBlock().height
             self.changeEpoch = self.changeEpoch + 1
             emit changeNFT(id:self.id,prevChangeBlock:prevChange,changeBlock:self.changeBlock,changeEpoch:self.changeEpoch,kind:kind,data:data)
+        }
+
+        access(account) fun setOwner(owner:Address) {
+            self.currentOwner = owner
+            self.change(kind: "setOwner", data:[owner.toString()])
         }
        
         access(all) fun resolveView(_ view: Type): AnyStruct? {
@@ -85,6 +102,7 @@ access(all) contract GameNFT: NonFungibleToken {
         access(all) let id:UInt64
         access(all) let category:String
         access(all) let type:String
+        access(all) var currentOwner:Address
         access(all) var changeBlock:UInt64
         access(all) var changeEpoch:UInt64
 
@@ -102,7 +120,7 @@ access(all) contract GameNFT: NonFungibleToken {
         }
 
 
-        init(category:String,type:String){
+        init(category:String,type:String,owner:Address){
 
             post {
                 GameNFT.mintedCount == before(GameNFT.mintedCount) + 1
@@ -110,13 +128,14 @@ access(all) contract GameNFT: NonFungibleToken {
             }
 
             GameNFT.mintedCount = GameNFT.mintedCount + 1
-            GameNFT.totalSupply = GameNFT.totalSupply + 1
+           // GameNFT.totalSupply = GameNFT.totalSupply + 1
             self.id = GameNFT.mintedCount
             self.category = category
             self.type = type
+            self.currentOwner = owner
             self.changeBlock = getCurrentBlock().height
             self.changeEpoch = 0
-            self.change(kind: "mint", data:[category,type])
+            self.change(kind: "mint", data:[category,type,owner.toString()])
         }
 
     }
@@ -153,12 +172,14 @@ access(all) contract GameNFT: NonFungibleToken {
     }
 
 
-    access(all) resource PackNFT: INFT {
+    access(all) resource PackNFT: INFT,Protectable {
         access(all) let id:UInt64
         access(all) let category:String
         access(all) let type:String
+        access(all) var currentOwner:Address
         access(all) var changeBlock:UInt64
         access(all) var changeEpoch:UInt64
+        access(all) var protected:Bool
         access(account) var packed: @{UInt64: {GameNFT.INFT}}
 
         access(all) view fun getData():{String:AnyStruct} {
@@ -202,30 +223,34 @@ access(all) contract GameNFT: NonFungibleToken {
             return <-GameNFT.createEmptyCollection(nftType: Type<@GameNFT.PackNFT>())
         }
 
-        init(category:String,type:String,packed:@{UInt64: {GameNFT.INFT}}){
+        init(category:String,type:String,owner:Address,packed:@{UInt64: {GameNFT.INFT}}){
             post {
                 GameNFT.mintedCount == before(GameNFT.mintedCount) + 1
                 self.id == GameNFT.mintedCount
             }
             GameNFT.mintedCount = GameNFT.mintedCount + 1
-            GameNFT.totalSupply = GameNFT.totalSupply + 1
+            //GameNFT.totalSupply = GameNFT.totalSupply + 1
             self.id = GameNFT.mintedCount
             self.category = category
             self.type = type
+            self.currentOwner = owner
             self.packed <- packed
             self.changeBlock = getCurrentBlock().height
             self.changeEpoch = 0
-            self.change(kind: "mint", data:[category,type,GameNFT.uintArrayToJSON(self.packed.keys)])
+            self.protected = false
+            self.change(kind: "mint", data:[category,type,owner.toString(),GameNFT.uintArrayToJSON(self.packed.keys)])
         }
     }
 
-    access(all) resource MetaNFT: INFT {
+    access(all) resource MetaNFT: INFT, Protectable {
         access(all) let id:UInt64
         access(all) let category:String
         access(all) let type:String
         access(all) let meta:Meta.MetaBuilder
         access(all) var changeBlock:UInt64
         access(all) var changeEpoch:UInt64
+        access(all) var currentOwner:Address
+        access(all) var protected:Bool
 
 
         access(all) view fun getData():{String:AnyStruct} {
@@ -235,7 +260,8 @@ access(all) contract GameNFT: NonFungibleToken {
                 "category":self.category,
                 "type":self.type,
                 "changeBlock":self.changeBlock,
-                "changeEpoch":self.changeEpoch
+                "changeEpoch":self.changeEpoch,
+                "protected":self.protected
             }
             var resultMeta:{String:AnyStruct} = {}
             switch(self.category){
@@ -292,23 +318,26 @@ access(all) contract GameNFT: NonFungibleToken {
 
         access(all) fun createEmptyCollection(): @{NonFungibleToken.Collection} {
             return <-GameNFT.createEmptyCollection(nftType: Type<@GameNFT.MetaNFT>())
-        } 
+        }
 
-        init(category:String,type:String,meta:{String:AnyStruct}){
+
+        init(category:String,type:String,owner:Address,meta:{String:AnyStruct}){
             post {
                 GameNFT.mintedCount == before(GameNFT.mintedCount) + 1
                 self.id == GameNFT.mintedCount
             }
             GameNFT.mintedCount = GameNFT.mintedCount + 1
-            GameNFT.totalSupply = GameNFT.totalSupply + 1
+            //GameNFT.totalSupply = GameNFT.totalSupply + 1
             self.id = GameNFT.mintedCount
             self.category = category
             self.type = type
+            self.currentOwner = owner
             self.meta = Meta.MetaBuilder(meta)
             self.changeBlock = getCurrentBlock().height
             self.changeEpoch = 0
+            self.protected = false
            
-            let data = [category,type]
+            let data = [category,type,owner.toString()]
             switch category {
                 case "avatar":
                     // specifikus adatok hozzáfűzése
@@ -370,8 +399,11 @@ access(all) contract GameNFT: NonFungibleToken {
 
         access(all) fun deposit(token: @{NonFungibleToken.NFT}) {
             if let ownerAddress = self.owner?.address {
-                let nft <- token as! @{GameNFT.INFT}  
-                nft.change(kind: "deposit", data:[ownerAddress.toString()])
+                let nft <- token as! @{GameNFT.INFT}
+                if ownerAddress != nft.currentOwner {
+                    panic("alien nft not allow")
+                }
+                //nft.change(kind: "deposit", data:[ownerAddress.toString()])
                 self.ownedNFTs[nft.id] <-! nft
             }else {
                 panic("deposit not allowed to ownerless collection!")
@@ -491,7 +523,7 @@ access(all) contract GameNFT: NonFungibleToken {
                         let newSpells = equipment["spells"] as! {Int:UInt64}
                         let level = currentMeta["level"] as! Int
                         let zone = level / *zoneSize
-                        let avatarClass = currentMeta["class"] as! String
+                       // let avatarClass = currentMeta["class"] as! String
 
                         if let charmRef = &self.ownedNFTs[newCharm] as &{NonFungibleToken.NFT}? {
                             if let talizman = charmRef as?  &GameNFT.MetaNFT {
@@ -510,9 +542,10 @@ access(all) contract GameNFT: NonFungibleToken {
                                         if item.category == "item" {
                                             let itemMeta = item.meta.build()
                                             let itemClass = itemMeta["class"] as! String
-                                            let useFor = itemMeta["useFor"] as! [String]
+                                           // let useFor = itemMeta["useFor"] as! [String]
                                             let itemZone = itemMeta["zone"] as! Int
-                                            if class == itemClass && itemZone <= zone && useFor.contains(avatarClass) {
+                                            //if class == itemClass && itemZone <= zone && useFor.contains(avatarClass) {
+                                            if class == itemClass && itemZone <= zone {
                                                 currentItems[class] = iid
                                             }
                                         } 
@@ -526,7 +559,7 @@ access(all) contract GameNFT: NonFungibleToken {
                         let sids:{UInt64:Bool} = {}
 
                         for index in currentSpells.keys {
-                            var set:Bool = false
+                            var set = false
                             let sid = newSpells[index]! 
                             if sids[sid] == true {
                                 currentSpells[index] = 0
@@ -558,6 +591,14 @@ access(all) contract GameNFT: NonFungibleToken {
             }
         }
 
+        access(Protect) fun setProtection (nftId:UInt64,protected:Bool) {
+            if let nftRef = &self.ownedNFTs[nftId] as &{NonFungibleToken.NFT}? {
+                if let protectableNFTRef = nftRef as? &{GameNFT.Protectable} {
+                    protectableNFTRef.setProtected(protected: protected)
+                }
+            }
+        }
+
         init(){
             self.ownedNFTs <- {}
         }
@@ -566,16 +607,16 @@ access(all) contract GameNFT: NonFungibleToken {
     access(all) resource Minter {
 
         /// Only the Minter can create NFTs
-        access(all) fun mintBase(category:String,type:String): @{INFT} {//@GameNFT.BaseNFT {
-            return <-create GameNFT.BaseNFT(category:category,type:type)
+        access(all) fun mintBase(category:String,type:String,owner:Address): @{INFT} {//@GameNFT.BaseNFT {
+            return <-create GameNFT.BaseNFT(category:category,type:type,owner:owner)
         }
 
-        access(all) fun mintMeta(category:String,type:String,meta:{String:AnyStruct}): @{INFT} {   //@GameNFT.MetaNFT{NonFungibleToken.NFT} {
-            return <-create GameNFT.MetaNFT(category:category,type:type,meta:meta)
+        access(all) fun mintMeta(category:String,type:String,owner:Address,meta:{String:AnyStruct}): @{INFT} {   //@GameNFT.MetaNFT{NonFungibleToken.NFT} {
+            return <-create GameNFT.MetaNFT(category:category,type:type,owner:owner,meta:meta)
         }
 
-        access(all) fun mintPack(type:String,packed:@{UInt64: {GameNFT.INFT}}): @PackNFT {
-            return <-create GameNFT.PackNFT(category:"pack",type:type,packed: <- packed)
+        access(all) fun mintPack(type:String,owner:Address,packed:@{UInt64: {GameNFT.INFT}}): @PackNFT {
+            return <-create GameNFT.PackNFT(category:"pack",type:type,owner:owner,packed: <- packed)
         }
     }
 
@@ -659,7 +700,7 @@ access(all) contract GameNFT: NonFungibleToken {
 
     init(){
         self.mintedCount = 0
-        self.totalSupply = 0
+        //self.totalSupply = 0
         self.CollectionStoragePath = StoragePath(identifier: "PotNFT_\(self.account.address.toString())")!
         self.CollectionPublicPath = PublicPath(identifier: "PotNFT_public_\(self.account.address.toString())")!
         self.minter <- create Minter()

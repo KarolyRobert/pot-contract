@@ -48,6 +48,7 @@ access(all) contract Avatar {
         access(contract) fun resolve():@RandomConsumer.RevealOutcome {
 
             let owner = self.owner ?? panic("Receipt must be in storage for reveal")
+            let ownerAddress = owner.address
             let gamer = owner.capabilities.borrow<&GameIdentity.Gamer>(GameIdentity.GamerPublicPath) ?? panic("Missing Seller Identity!")
          
             let result:@[AnyResource] <- []
@@ -69,13 +70,20 @@ access(all) contract Avatar {
             let needPrice = Utils.getPrice(category: "avatar", level: main, quality: "common", Consts: consts)
             let changeData:[String] = []
 
-            if needPrice == price.balance {
+            if avatar.currentOwner != ownerAddress || sacrifice.currentOwner != ownerAddress || sacrifice.protected {
+                validation = "error"
+            }
+
+            if validation == "invalid" && needPrice == price.balance {
             // avatar upgrade
+               
                 if avatar.type == sacrifice.type {
                     let seconder = sacrificeMeta["level"] as! Int
                     if main >= seconder {
-                        // avatar upgrade
+                       
                         validation = "valid"
+                        
+                        // avatar upgrade
                         let chance = Utils.getCompozitChance(main: main, seconder: seconder, category:"avatar", Event:currentEvent, Consts: consts)//self.chance(main: main, seconder: seconder, mul: growMuls["avatar"]!)
                         if chance > rng.random() {
                             gamer.setCraft(success: true)

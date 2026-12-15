@@ -44,12 +44,35 @@ access(all) contract GameContent {
         self.contentPaths[key] = storage
     }
 
+    access(contract) fun mergeAndSave(key: String,value: {String: AnyStruct}) {
+        let path = self.contentPaths[key]
+
+        if path == nil {
+            self.addKey(
+                key,
+                StoragePath(identifier: key)!
+            )
+            self.saveField(key: key, value: value)
+        } else {
+            let existing = self.account.storage.load<
+                {String: AnyStruct}
+            >(from: path!)
+
+            var merged = existing ?? {}
+
+            for itemKey in value {
+                merged[itemKey] = value[itemKey]
+            }
+
+            self.updateField(key: key, value: merged)
+        }
+    }
+
     access(account) fun update(contentVersion:[String],auditVersion:[String],contents:{String:{String:AnyStruct}}) {
         let newVersion = Version(content:contentVersion,audit:auditVersion)
         let vRef = self.account.storage.borrow<&OldVersions>(from: /storage/Versions) ?? panic("OldVersions anomaly!")
         vRef.addVersion(version:self.currentVersion)
         self.currentVersion = newVersion
-
 
 
         for key in contents {
@@ -76,8 +99,18 @@ access(all) contract GameContent {
                 }
             }
 
-
-
+            if zones.keys.length > 0 {
+                for z in zones {
+                    let storeKey = "\(key)_\(z.toString())"
+                    self.mergeAndSave(
+                        key: storeKey,
+                        value: zones[z]!
+                    )
+                }
+            } else {
+                self.mergeAndSave(key: key, value: value)
+            }
+            /* 
             if zones.keys.length > 0 {
                 for z in zones {
                     let storeKey = "\(key)_\(z.toString())"
@@ -95,7 +128,7 @@ access(all) contract GameContent {
                 }else{
                     self.updateField(key: key, value: value)
                 }
-            }
+            } */
         }
        
     }
@@ -107,7 +140,7 @@ access(all) contract GameContent {
 
     access(account) fun updateField(key:String,value:{String:AnyStruct}) {
         let path = self.contentPaths[key] ?? panic("Missing content: \(key)")
-        let _ = self.account.storage.load<{String:AnyStruct}>(from:path) // obsolete
+       // let _ = self.account.storage.load<{String:AnyStruct}>(from:path) // obsolete
         self.account.storage.save(value,to:path)
     }
 

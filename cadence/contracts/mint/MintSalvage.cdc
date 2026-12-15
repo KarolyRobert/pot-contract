@@ -7,7 +7,7 @@ import "Utils"
 access(all) contract MintSalvage {
     
 
-    access(account) fun salvage(category:String,ascendent:Int,zone:Int,count:Int,currentEvent:&{String:AnyStruct},rng:Random.RNG):@[{GameNFT.INFT}] {
+    access(account) fun salvage(owner:Address,category:String,ascendent:Int,zone:Int,count:Int,currentEvent:&{String:AnyStruct},rng:Random.RNG):@[{GameNFT.INFT}] {
         let result:@[{GameNFT.INFT}] <- []
 
         let charmChance = *(currentEvent["charmChance"] as! &UFix64)
@@ -35,6 +35,7 @@ access(all) contract MintSalvage {
             let charm <- GameNFT.minter.mintMeta(
                 category:"charm",
                 type:category,
+                owner:owner,
                 meta:{
                     "type":charmItem,
                     "level":0,
@@ -57,7 +58,7 @@ access(all) contract MintSalvage {
             let r = rng.random()
             let uniqName = uniqNames[Utils.chooseIndex(uniqChance,r)]
             //let uniqName = uniqNames[rng.nextInt(max: uniqNames.length)]
-            let uniq <- GameNFT.minter.mintBase(category: "uniq", type: uniqName)
+            let uniq <- GameNFT.minter.mintBase(category: "uniq", type: uniqName, owner:owner)
             result.append(<- uniq)
             lootCount = lootCount - 1
         }

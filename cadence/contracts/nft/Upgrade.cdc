@@ -58,7 +58,7 @@ access(all) contract Upgrade {
                 if needs.length == needTypes.length {
                     while needTypes.length > 0 {
                         let aid = needTypes.removeFirst()
-                        if(validation != "error"){ // nem aid
+                        if validation != "error" { // nem aid
                             var hIndex = 0
                             var hit = false
                             for need in needs {
@@ -105,23 +105,39 @@ access(all) contract Upgrade {
             }
 
             let owner = self.owner ?? panic("Must have Collection in storage!")
+            let ownerAddress = owner.address
             let gamer = owner.capabilities.borrow<&GameIdentity.Gamer>(GameIdentity.GamerPublicPath) ?? panic("Missing Seller Identity!")
             var burnNFT = 0
-            
+            var validation = "valid"
             let result:@[AnyResource] <- []
             let resultIDs:[UInt64] = []
             var success = true
-            var resultToken:UFix64 = 0.0
+            var resultToken = 0.0
             let temp:@[{GameNFT.INFT}] <- []
-            var uniqType:String = "empty"
+            var uniqType = "empty"
             if let uniqNFT <- self.getUniq() {
                 burnNFT = burnNFT + 1
                 uniqType = uniqNFT.type
+                if uniqNFT.currentOwner != ownerAddress {
+                    validation = "error"
+                }
                 temp.append(<-uniqNFT)
             }
 
             let rng = Random.getRNG(request: <-self.popRequest())
             let nft <- self.getNFT()
+
+          
+
+
+            if nft.currentOwner != ownerAddress {
+                validation = "error"
+            }
+            if nft.protected && uniqType == "empty" {
+                validation = "error"
+            }
+           
+
         //  let nftID = nft.id
             let price <-self.getPrice()
             var nftMeta = nft.meta.build()
@@ -131,7 +147,9 @@ access(all) contract Upgrade {
             burnNFT = burnNFT + needs.length
 
             // uniq validation
-            var validation = validateUniq(type:uniqType,length:needs.length)
+            if validation == "valid" {
+                validation = validateUniq(type:uniqType,length:needs.length)
+            }
 
 
             if validation == "needs" {
@@ -140,7 +158,7 @@ access(all) contract Upgrade {
                 let needTypes:[String] = []
                 var i = 0
                 while i < needs.length {
-                    if (nft.category == "item" && needs[i].category == "aid") || (nft.category == "spell" && needs[i].category == "alc") {
+                    if needs[i].currentOwner == ownerAddress && (nft.category == "item" && needs[i].category == "aid") || (nft.category == "spell" && needs[i].category == "alc") {
                         needTypes.append(needs[i].type)   
                     }else{
                         validation = "error"
@@ -170,6 +188,7 @@ access(all) contract Upgrade {
             // destination
             if validation == "valid" {
                 gamer.setBurn(burnToken: needPrice, burnNFT: burnNFT)
+                
                 let currentEvent = GameContent.getCurrentEvent()
                 let chance = Utils.getGrowChance(level:nftMeta["level"] as! Int,category:nft.category,Event:currentEvent,Consts:consts)
             
@@ -211,7 +230,7 @@ access(all) contract Upgrade {
                     }else{ // destroy all mint uniqs 
                         let newNeedCount = Utils.getNeedCount(base: baseNeedCount, level: nftLevel, category: nft.category, Consts: consts) // self.getNeedCount(base: baseNeedCount, category: nft.category, level:nftLevel)
                         let ascendent = nft.category == "spell" ? Int(getCurrentBlock().timestamp) : nftMeta["ascendent"] as! Int
-                        let salvage <- MintSalvage.salvage(category: nft.category,ascendent:ascendent, zone: zone, count: newNeedCount, currentEvent: currentEvent, rng:rng.nextRNG())
+                        let salvage <- MintSalvage.salvage(owner:ownerAddress, category: nft.category,ascendent:ascendent, zone: zone, count: newNeedCount, currentEvent: currentEvent, rng:rng.nextRNG())
                         gamer.setLoot(lootToken: 0.0, lootNFT: salvage.length)
                         while salvage.length > 0 {
                             let salv <-salvage.removeFirst()

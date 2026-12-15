@@ -39,8 +39,9 @@ access(all) contract Chest {
                 .concat(getCurrentBlock().height.toString())
                 .concat(". The reveal can only happen after the committed block has passed.")
             }*/
+
             fun normalize(_ array:[UFix64]):[UFix64] {
-                var sum:UFix64 = 0.0
+                var sum = 0.0
                 for v in array {
                     sum = sum + v
                 }
@@ -121,7 +122,7 @@ access(all) contract Chest {
         
 
             let chest <- self.getChest()
-            let chestId = chest.id
+           // let chestId = chest.id
             let chestMeta = chest.meta.build()
             let chestLevel = chestMeta["level"] as! Int
             let wLevel = chestMeta["wLevel"] as! Int
@@ -220,7 +221,7 @@ access(all) contract Chest {
                 let type = types[rng.nextInt(max: types.length)]
                 let chainItem = items[type] as! &{String:AnyStruct}
                 let itemClass = *(chainItem["class"] as! &String)
-                let useFor = *(chainItem["useFor"] as! &[String])
+              //  let useFor = *(chainItem["useFor"] as! &[String])
                 
                 // aids sorsolás
                 let aids = (content["aids"]!)
@@ -243,10 +244,11 @@ access(all) contract Chest {
                 return <- GameNFT.minter.mintMeta(
                     category: "item",
                     type:type,
+                    owner:owner.address,
                     meta:{
                         "level":0,
                         "class":itemClass,
-                        "useFor":useFor,
+                        //"useFor":useFor,
                         "quality":quality,
                         "zone":zone,
                         "needs":needs,
@@ -285,6 +287,7 @@ access(all) contract Chest {
                 return <- GameNFT.minter.mintMeta(
                     category: "avatar",
                     type:type,
+                    owner:owner.address,
                     meta:{
                         "level":0,
                         "class":class,
@@ -356,6 +359,7 @@ access(all) contract Chest {
                 return <- GameNFT.minter.mintMeta(
                     category: "spell",
                     type:type,
+                    owner:owner.address,
                     meta:{
                         "level":0,
                         "quality":quality,
@@ -381,13 +385,11 @@ access(all) contract Chest {
 
                 return <- GameNFT.minter.mintBase(
                     category:category,
-                    type:type
+                    type:type,
+                    owner:owner.address,
                 )
             }
                 
-           
-        
-        
             let loot:[UInt64] = []
             
             // a ládára vonatkozó event objektum.

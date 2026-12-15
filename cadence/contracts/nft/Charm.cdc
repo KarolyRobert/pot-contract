@@ -50,6 +50,7 @@ access(all) contract Charm {
         access(contract) fun resolve():@RandomConsumer.RevealOutcome {
             
             let owner = self.owner ?? panic("Must have Collection in storage!")
+            let ownerAddress = owner.address
             let gamer = owner.capabilities.borrow<&GameIdentity.Gamer>(GameIdentity.GamerPublicPath) ?? panic("Missing Seller Identity!")
             var burnNFT = 0
 
@@ -57,12 +58,26 @@ access(all) contract Charm {
             let result:@[AnyResource] <- []
             let temp:@[{GameNFT.INFT}] <- []
             let charm <- self.getCharm()
-            let charmID = charm.id
+          //  let charmID = charm.id
             let needs <- self.getNeeds()
             let price <- self.getPrice()
-            var tharion:Bool = false
+            var tharion = false
+
+            if charm.currentOwner == ownerAddress{
+                var i = 0
+                while i < needs.length {
+                    if needs[i].currentOwner != owner.address {
+                        validation = "error"
+                        break
+                    }
+                    i = i + 1
+                }
+            } else {
+                validation = "error"
+            }
+
             if let uniqNFT <- self.getTharion() {
-                if uniqNFT.type != "tharion" || (uniqNFT.type == "tharion" && needs.length > 0) {
+                if uniqNFT.currentOwner != ownerAddress || uniqNFT.type != "tharion" || (uniqNFT.type == "tharion" && needs.length > 0) {
                     validation = "error"
                 }else{
                     validation = "valid"
@@ -125,7 +140,7 @@ access(all) contract Charm {
 
             let emitResult:[UInt64] = []
             let success:Bool = validation == "valid"
-            var resultToken:UFix64 = 0.0
+            var resultToken = 0.0
 
             if validation == "valid" {
                 gamer.setBurn(burnToken: needPrice, burnNFT: burnNFT)

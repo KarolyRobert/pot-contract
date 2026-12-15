@@ -82,7 +82,7 @@ access(all) contract GameNPC {
             }
         }
 
-        var result:UFix64 = 0.0
+        var result = 0.0
         var index = 0
         let base = *(fabatka["sell"] as! &UFix64)
         let zoneMul = *(fabatka["zone"] as! &UFix64)
@@ -112,10 +112,7 @@ access(all) contract GameNPC {
                 state = self.prevEpoch
             }
         }
-        if(state != nil){
-            return state!.npc
-        }
-        return nil
+        return state?.npc
     }
 
     access(self) view fun isAccepted(npc:NPC,roleName:String,category:String):Bool {
@@ -135,7 +132,7 @@ access(all) contract GameNPC {
 
     access(all) fun getBuyPrice(npc:NPC,sell:[SellGood],fabatka:&{String:AnyStruct}):UFix64 {
 
-        var result:UFix64 = 0.0
+        var result = 0.0
         var index = 0
         let base = *(fabatka["buy"] as! &UFix64)
         let zoneMul = *(fabatka["zone"] as! &UFix64)
@@ -203,118 +200,117 @@ access(all) contract GameNPC {
 
     access(all) fun exchange(epoch:UInt64,buy:[UInt8],sell:@[GameNFT.MetaNFT],price:@GameToken.Fabatka,gamer: auth(GameIdentity.NPC) &GameIdentity.Gamer):@[AnyResource] {
         let time = UInt64(getCurrentBlock().timestamp)
-        let npc = self.getNPC(epoch:epoch,time:time)
+        let npc = self.getNPC(epoch:epoch,time:time) ?? panic("Invalid epoch!")
+        let ownerAddress = gamer.owner?.address ?? panic("gamer must be in stored!")
         
-        if npc != nil {
-            let fabatka = GameContent.getConsts()["fabatka"] as! &{String:AnyStruct}
-            let sellPrice = self.getSellPrice(npc:npc!,buy:buy,fabatka:fabatka) // mennyibe kerül
+        let fabatka = GameContent.getConsts()["fabatka"] as! &{String:AnyStruct}
+        let sellPrice = self.getSellPrice(npc:npc,buy:buy,fabatka:fabatka) // mennyibe kerül
 
-            let sellGoods:[SellGood] = []
-            var index = 0
-            while sell.length > index {
-                let meta = sell[index].getMeta()
-              
-                let category = sell[index].category
-                sellGoods.append(SellGood(category:category,meta:meta))
-                index = index + 1
+        let sellGoods:[SellGood] = []
+        var index = 0
+        while sell.length > index {
+            if sell[index].currentOwner != ownerAddress {
+                panic("seller is not owner!")
             }
-
-            let buyPrice = self.getBuyPrice(npc: npc!, sell: sellGoods, fabatka: fabatka) // mennyit ér
-
-            gamer.setLoot(lootToken:buyPrice,lootNFT:buy.length)
-            gamer.setBurn(burnToken:sellPrice,burnNFT:sellGoods.length)
-
-            let pay:Fix64 = Fix64(sellPrice) - Fix64(buyPrice) // fizetendő
-            let result:@[AnyResource] <- []
-            let nfts:[UInt64] = []
-
-            let trade = npc!.meta["trade"] as! {String:AnyStruct}
-            let goods = trade["goods"] as! {UInt8:AnyStruct}
-
-            if pay > 0.0 { // 
-                if pay == Fix64(price.balance) {// ha megvan az összeg csak el kell égetni mindent és ki kell mintelni a bye tömb tartalmát
-                    while buy.length > 0 {
-                        let buyId = buy.removeFirst()
-                        let good = goods[buyId] as! {String:AnyStruct}
-                        let category = good["category"] as! String
-                        let type = good["type"] as! String
-                        let nft <- GameNFT.minter.mintBase(category: category, type:type)
-                        nfts.append(nft.id)
-                        result.append(<- nft)
-                    }
-
-                }else {
-                    panic("Invalid price!")
-                }
-            }else { // pay negatív, az absolút értékét kell visszaadni
-                if price.balance == 0.0 { //
-                    while buy.length > 0 {
-                        let buyId = buy.removeFirst()
-                        let good = goods[buyId] as! {String:AnyStruct}
-                        let category = good["category"] as! String
-                        let type = good["type"] as! String
-                        let nft <- GameNFT.minter.mintBase(category: category, type: type)
-                        nfts.append(nft.id)
-                        result.append(<- nft)
-                    }
-                }
-            }
-
-            self.random = self.random.nextRNG()
-
-            if time > self.currentEpoch!.closeTime {
-                self.rollEpoch()
-            }
-
-            Burner.burn(<-price)
-            destroy sell
-
-            if pay < 0.0 {
-                let payment = Fix64(0.0) - pay
-                let payout <- GameToken.createFabatka(balance: UFix64(payment))
-                result.append(<- payout)
-            }
+            let meta = sell[index].getMeta()
             
-            emit NPCExchange(epoch:epoch,npc:npc!.name,nfts:nfts,buy_price:buyPrice,sell_price:sellPrice)
-            return <- result
-           
-        }        
-        panic("Invalid epoch!")
+            let category = sell[index].category
+            sellGoods.append(SellGood(category:category,meta:meta))
+            index = index + 1
+        }
+
+        let buyPrice = self.getBuyPrice(npc: npc, sell: sellGoods, fabatka: fabatka) // mennyit ér
+
+        gamer.setLoot(lootToken:buyPrice,lootNFT:buy.length)
+        gamer.setBurn(burnToken:sellPrice,burnNFT:sellGoods.length)
+
+        let pay:Fix64 = Fix64(sellPrice) - Fix64(buyPrice) // fizetendő
+        let result:@[AnyResource] <- []
+        let nfts:[UInt64] = []
+
+        let trade = npc.meta["trade"] as! {String:AnyStruct}
+        let goods = trade["goods"] as! {UInt8:AnyStruct}
+
+        if pay > 0.0 { // 
+            if pay == Fix64(price.balance) {// ha megvan az összeg csak el kell égetni mindent és ki kell mintelni a bye tömb tartalmát
+                while buy.length > 0 {
+                    let buyId = buy.removeFirst()
+                    let good = goods[buyId] as! {String:AnyStruct}
+                    let category = good["category"] as! String
+                    let type = good["type"] as! String
+                    let nft <- GameNFT.minter.mintBase(category: category, type:type,owner:ownerAddress)
+                    nfts.append(nft.id)
+                    result.append(<- nft)
+                }
+
+            }else {
+                panic("Invalid price!")
+            }
+        }else { // pay negatív, az absolút értékét kell visszaadni
+            if price.balance == 0.0 { //
+                while buy.length > 0 {
+                    let buyId = buy.removeFirst()
+                    let good = goods[buyId] as! {String:AnyStruct}
+                    let category = good["category"] as! String
+                    let type = good["type"] as! String
+                    let nft <- GameNFT.minter.mintBase(category: category, type: type,owner:ownerAddress)
+                    nfts.append(nft.id)
+                    result.append(<- nft)
+                }
+            }
+        }
+
+        self.random = self.random.nextRNG()
+
+        if time > self.currentEpoch!.closeTime {
+            self.rollEpoch()
+        }
+
+        Burner.burn(<-price)
+        destroy sell
+
+        if pay < 0.0 {
+            let payment = Fix64(0.0) - pay
+            let payout <- GameToken.createFabatka(balance: UFix64(payment))
+            result.append(<- payout)
+        }
+        
+        emit NPCExchange(epoch:epoch,npc:npc.name,nfts:nfts,buy_price:buyPrice,sell_price:sellPrice)
+        return <- result     
+        
     }
 
     access(all) fun packing(epoch:UInt64,packed:@[{GameNFT.INFT}],price:@GameToken.Fabatka,gamer: auth(GameIdentity.NPC) &GameIdentity.Gamer):@GameNFT.PackNFT {
         let time = UInt64(getCurrentBlock().timestamp)
-        let npc = self.getNPC(epoch:epoch,time:time)
-
+        let npc = self.getNPC(epoch:epoch,time:time) ??  panic("Epoch expired!")
+        let ownerAddress = gamer.owner?.address ?? panic("gamer must be in stored!")
         
-        if(npc != nil){
-            let packingPrice = self.getPackPrice(npc:npc!)
-            let pack = npc!.meta["pack"] as! {String:AnyStruct}
-            let maxCount = pack["maxCount"] as! Int
-            gamer.setBurn(burnToken:packingPrice,burnNFT:0)
-            if packed.length > maxCount && packingPrice == price.balance {
-                panic("Pack to big!")
-            }else{
-                let packedIDs:[UInt64] = []
-                let packing:@{UInt64:{GameNFT.INFT}} <- {}
-                while packed.length > 0 {
-                    let nft <- packed.removeFirst()
-                    if self.isAccepted(npc:npc!,roleName:"pack",category:nft.category){
-                        packedIDs.append(nft.id)
-                        packing[nft.id] <-! nft
-                    }else{
-                        panic("Unacceptable! \(nft.category)")
-                    }
-                    
+    
+        let packingPrice = self.getPackPrice(npc:npc)
+        let pack = npc.meta["pack"] as! {String:AnyStruct}
+        let maxCount = pack["maxCount"] as! Int
+        gamer.setBurn(burnToken:packingPrice,burnNFT:0)
+        if packed.length > maxCount && packingPrice == price.balance {
+            panic("Pack to big!")
+        }else{
+            let packedIDs:[UInt64] = []
+            let packing:@{UInt64:{GameNFT.INFT}} <- {}
+            while packed.length > 0 {
+                let nft <- packed.removeFirst()
+                if self.isAccepted(npc:npc,roleName:"pack",category:nft.category) && nft.currentOwner == ownerAddress {
+                    packedIDs.append(nft.id)
+                    packing[nft.id] <-! nft
+                }else{
+                    panic("Unacceptable! \(nft.category)")
                 }
-                Burner.burn(<- price)
-                destroy packed
-                let packNFT <- GameNFT.minter.mintPack(type: "box", packed: <- packing)
-                emit  PackingEvent(epoch:epoch,npc:npc!.name,pack:packNFT.id,packed:packedIDs,price:packingPrice)
-                return <- packNFT
+                
             }
+            Burner.burn(<- price)
+            destroy packed
+            let packNFT <- GameNFT.minter.mintPack(type: "box",owner:ownerAddress, packed: <- packing)
+            emit  PackingEvent(epoch:epoch,npc:npc.name,pack:packNFT.id,packed:packedIDs,price:packingPrice)
+            return <- packNFT
         }
-        panic("Epoch expired!")
     }
 
     access(contract) fun createTradeMeta(trade:&{String:AnyStruct}):{String:AnyStruct} {
@@ -390,12 +386,12 @@ access(all) contract GameNPC {
             }
             let npcIndex = self.random.nextInt(max: validNames.length)
             let npcName = validNames[npcIndex]
-            let npcContent = npcs[npcName] as! &{String:AnyStruct}
+           // let npcContent = npcs[npcName] as! &{String:AnyStruct}
             npc = self.createNPC(name:npcName,npcs:npcs)
         }else{
             let npcIndex = self.random.nextInt(max: npcs.keys.length)
             let npcName = npcs.keys[npcIndex]
-            let npcContent = npcs[npcName] as! &{String:AnyStruct}
+           // let npcContent = npcs[npcName] as! &{String:AnyStruct}
             npc = self.createNPC(name:npcName,npcs:npcs)
         }
       

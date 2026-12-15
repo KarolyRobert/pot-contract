@@ -135,7 +135,7 @@ access(all) contract GameManager {
             let levelDif = winerLevel - loserLevel
             let zoneSize = *(GameContent.getConsts()["zoneSize"] as! &Int)
             let factorBase = levelDif < -zoneSize ? -zoneSize : levelDif > zoneSize ? zoneSize : levelDif
-            let levelFactor = 1.0 - UFix64(factorBase / zoneSize)
+            let levelFactor = UFix64(Fix64(1.0) - (Fix64(factorBase) / Fix64(zoneSize)))
 
             if let defeatedGamer = defeated.capabilities.borrow<&GameIdentity.Gamer>(GameIdentity.GamerPublicPath) {
                 defeatedGamer.setLose(type: type, levelFactor: levelFactor)
@@ -155,7 +155,7 @@ access(all) contract GameManager {
                 monster.update(victory)
             }
 
-            let nft <- GameNFT.minter.mintMeta(category: "chest", type:type, meta: meta)
+            let nft <- GameNFT.minter.mintMeta(category: "chest", type:type,owner:winner, meta: meta)
             emit createChestEvent(id:nft.id,winner:winner,type:type,gameId:gameId,hash:hash)
             return <- nft
         }

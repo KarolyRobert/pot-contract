@@ -39,7 +39,7 @@ access(all) contract GameMarket {
         access(all) view fun getData():{String:AnyStruct}
         access(all) view fun getContent():{UInt64:{String:AnyStruct}}
         access(all) view fun getPrice(token:Type):UFix64
-        access(contract) fun resolve(sold:Bool,currency:String?,value:UFix64?):@[AnyResource]
+        access(contract) fun resolve(sold:Bool,nextOwner:Address,currency:String?,value:UFix64?):@[AnyResource]
     }
 
     access(all) struct Royalty {
@@ -143,14 +143,19 @@ access(all) contract GameMarket {
             
         }
 
-        access(contract) fun resolve(sold:Bool,currency:String?,value:UFix64?):@[AnyResource] {
+        access(contract) fun resolve(sold:Bool,nextOwner:Address,currency:String?,value:UFix64?):@[AnyResource] {
             self.onResolve(sold:sold,currency:currency,value:value)
             let result:@[AnyResource] <- []
             let nft <- self.listed <- nil
             switch(self.type){
                 case "nft":
-                    result.append(<-nft)
-                    return <- result
+                    if let listedNFT <- nft as? @{GameNFT.INFT}{
+                        if sold {
+                            listedNFT.setOwner(owner:nextOwner)
+                        }
+                        result.append(<-listedNFT)
+                        return <- result
+                    }
                 case "stack":
                     if let stackNFT <- nft as? @GameNFT.PackNFT {
                         let pack <- stackNFT.unpack()
@@ -158,6 +163,9 @@ access(all) contract GameMarket {
                         while keys.length > 0 {
                             let key = keys.removeFirst()
                             let nft <- pack.remove(key: key)!
+                            if sold {
+                                nft.setOwner(owner:nextOwner)
+                            }
                             result.append(<- nft)
                         }
                         destroy pack
@@ -230,8 +238,8 @@ access(all) contract GameMarket {
 
             let nft_listing = listing as! &NFTListing
             let offerKeys = nft_listing.offers.keys
-            var flow:UFix64 = 0.0
-            var fabatka:UFix64 = 0.0
+            var flow = 0.0
+            var fabatka = 0.0
             for type in offerKeys {
                 if type == Type<@FlowToken.Vault>() {
                     let offer = nft_listing.offers[type]!
@@ -327,9 +335,16 @@ access(all) contract GameMarket {
             case "nft":
                 if sell.length == 1 {
                     let nft <- sell.removeFirst()
-                    if nft.getType() == Type<@GameNFT.BaseNFT>() {
-                        panic("Invalid Listing! BaseNFT listing not allowed!")
+                    if nft.getType() == Type<@GameNFT.BaseNFT>() || nft.currentOwner != address {
+                        panic("Invalid Listing!")
                     }
+                    let nftRef = &nft as &{NonFungibleToken.NFT}
+                    if let protectableNFTRef = nftRef as? &{GameNFT.Protectable} {
+                        if protectableNFTRef.protected {
+                            panic("Protected nft!")
+                        }
+                    }
+            
                     destroy sell
                     return <- nft
                 }else{
@@ -344,7 +359,7 @@ access(all) contract GameMarket {
                     // let id = keys.removeFirst()
                     let nft <- sell.removeFirst()
                     if let item <- nft as? @GameNFT.BaseNFT {
-                        if item.category == stackCategory && item.type == stackType {
+                        if item.category == stackCategory && item.type == stackType && item.currentOwner == address {
                             stackRecord[item.id] <-! item
                         }else {
                             panic("Illegal stack!")
@@ -354,7 +369,7 @@ access(all) contract GameMarket {
                     }  
                 }
                 destroy sell
-                let stack <- GameNFT.minter.mintPack(type: "stack", packed: <- stackRecord)
+                let stack <- GameNFT.minter.mintPack(type: "stack",owner:address, packed: <- stackRecord)
                 return  <- stack
             default:
                 panic("Illegal listing type!")
@@ -390,8 +405,8 @@ access(all) contract GameMarket {
             let owner = self.owner ?? panic("Must have Collection in storage!")
 
             let royaltyOffers = GameMarket.createRoyalityOffers(offers:offers)
-            let listed <- GameMarket.createListingNFT(address:owner.address,type: type, sell:<- sell)
-            let nftRef = &listed as &{GameNFT.INFT}
+            let listed <- GameMarket.createListingNFT(address:owner.address, type:type, sell:<- sell)
+          //  let nftRef = &listed as &{GameNFT.INFT}
        
             let listing <- create NFTListing(type:type,offers:royaltyOffers,listed:<- listed)
             let listingRef = &listing as &{GameMarket.IListing}
@@ -425,7 +440,7 @@ access(all) contract GameMarket {
             if let listing <- self.listings.remove(key: id) {
                 let data = listing.getData()
                 let props = self.getListingProps(type: listing.type, data: data)
-                let result <- listing.resolve(sold:false,currency:nil,value:nil)
+                let result <- listing.resolve(sold:false,nextOwner:owner.address,currency:nil,value:nil)
 
                 destroy listing
 
@@ -474,6 +489,8 @@ access(all) contract GameMarket {
 
             let seller = self.owner ?? panic("Must have Collection in storage!")
             let sellerGamer = seller.capabilities.borrow<&GameIdentity.Gamer>(GameIdentity.GamerPublicPath) ?? panic("Missing Seller Identity!")
+            let buyer = gamer.owner ?? panic("Must have buyer account")
+            let buyerAddress = buyer.address
           
             if let listing = &self.listings[id] as &{GameMarket.IListing}? {
                 if listing.resolved { panic("Listing sold!") }
@@ -499,7 +516,7 @@ access(all) contract GameMarket {
                             sellerVault.deposit(from: <- payment)
                             sellerGamer.setTrade(token: "flow", spend: 0.0, trade: soldValue)
                             gamer.setTrade(token: "flow", spend: amount, trade: 0.0)
-                            let result <- listing.resolve(sold:true,currency:"flow",value:soldValue)
+                            let result <- listing.resolve(sold:true,nextOwner:buyerAddress,currency:"flow",value:soldValue)
                             emit PurchaseNFT(action:"delete",seller:seller.address,listing:id,category:props["category"]!,type:props["type"]!)
                             return <- result
                         case Type<@GameToken.Fabatka>():
@@ -509,7 +526,8 @@ access(all) contract GameMarket {
                             sellerVault.deposit(from: <- payment)
                             sellerGamer.setTrade(token: "fabatka", spend: 0.0, trade: soldValue)
                             gamer.setTrade(token: "fabatka", spend: amount, trade: 0.0)
-                            let result <- listing.resolve(sold:true,currency:"fabatka",value:soldValue)
+                           
+                            let result <- listing.resolve(sold:true,nextOwner:buyerAddress,currency:"fabatka",value:soldValue)
                             emit PurchaseNFT(action:"delete",seller:seller.address,listing:id,category:props["category"]!,type:props["type"]!)
                             return <- result
                         default:
