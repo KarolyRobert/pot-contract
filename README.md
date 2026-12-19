@@ -1,6 +1,30 @@
-# System Architecture Overview
+
 🇭🇺 Hungarian version available here:
 > [Rendszerarchitektúra – Áttekintés](README_HU.md)
+
+# Introduction
+
+I started this project out of a conviction that blockchain and NFT technologies are widely misunderstood and increasingly reinterpreted in ways that obscure their fundamental capabilities and potential.
+
+Rather than treating blockchain as merely a financial infrastructure, or NFTs as speculative digital products, I believe their most meaningful application may lie in their ability to establish a shared, verifiable and independently enforceable foundation for ownership, provenance and rules.
+
+The primary motivation behind this project is to demonstrate, through a practical example, how genuine communities of shared value can emerge organically through participation, supported by the data-authentication capabilities of blockchain technology.
+
+What would it mean to create a game in which its assets are not products assigned a market price, but objects whose value emerges from the recognition and appreciation of the player community? Where items can only be created or acquired through participation in the game itself, and where ownership is not merely an entry in a privately controlled database, but a genuine, verifiable and enforceable form of property.
+
+This raises a more fundamental question:
+
+*What if a game did not simply offer entertainment, but created an environment in which participants could create real, verifiable and enforceable value for one another?*
+
+This is the idea behind Power of Truth.
+
+The blockchain is not intended to manufacture value, nor to dictate what participants should consider valuable. Its role is to provide a common, independently verifiable foundation upon which the community can establish its own relationships of value, ownership and exchange.
+
+The smart contracts described in this documentation are the on-chain foundation of this experiment. Their purpose is to make ownership, provenance and the rules governing digital assets transparent, verifiable and enforceable, independently of the game operator's internal systems.
+
+The ultimate goal is not to prove that blockchain can make digital objects tradable, but to demonstrate that it can help make the value created through human participation real, persistent and mutually recognizable.
+
+# System Architecture Overview
 
 This document describes the high-level architecture and core design principles of the system. The goal is to ensure **deterministic, auditable, and version-controlled gameplay**, where on-chain and off-chain components are strictly aligned through shared, verifiable rules.
 

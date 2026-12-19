@@ -1,6 +1,30 @@
-# Rendszerarchitektúra – Áttekintés
+
 > 🇬🇧 English version:
 > [System Architecture Overview](README.md)
+
+# Bevezetés
+
+Azért kezdtem el ezzel a projekttel foglalkozni, mert meggyőződésem, hogy a blokklánc- és NFT-technológiákat széles körben félreértik, és egyre inkább olyan módon értelmezik át, amely elfedi azok alapvető képességeit és valódi lehetőségeit.
+
+Ahelyett, hogy a blokkláncra pusztán pénzügyi infrastruktúraként, az NFT-kre pedig spekulatív digitális termékekként tekintenénk, úgy gondolom, hogy ezek legjelentősebb alkalmazási lehetősége abban rejlik, hogy közös, ellenőrizhető és függetlenül érvényesíthető alapot teremthetnek a tulajdon, az eredet és a szabályok számára.
+
+A projekt mögötti fő motiváció az, hogy egy gyakorlati példán keresztül bemutassa, miként alakulhatnak ki organikus módon, a részvétel révén valódi értékközösségek, a blokklánc adathitelesítő képességére támaszkodva.
+
+Mit jelentene egy olyan játékot létrehozni, amelyben a játékon belüli tárgyak nem előre beárazott termékek, hanem olyan javak, amelyek értéke a játékosközösség elismeréséből és értékítéletéből fakad? Ahol a tárgyak kizárólag a játékban való részvétel révén hozhatók létre vagy szerezhetők meg, és ahol a tulajdon nem csupán egy magánkézben lévő adatbázis bejegyzése, hanem valódi, igazolható és érvényesíthető tulajdonjog.
+
+Mindez egy alapvetőbb kérdéshez vezet:
+
+*Mi lenne, ha egy játék nem egyszerűen szórakozást kínálna, hanem olyan környezetet teremtene, amelyben a résztvevők egymás számára valós, igazolható és érvényesíthető értéket hozhatnak létre?*
+
+Ez a Power of Truth mögött álló gondolat.
+
+A blokklánc feladata nem az érték előállítása, és nem is annak meghatározása, hogy a résztvevők mit tekintsenek értékesnek. Szerepe egy közös, függetlenül ellenőrizhető alap biztosítása, amelyre támaszkodva a közösség maga alakíthatja ki az értékhez, a tulajdonhoz és a cseréhez fűződő viszonyait.
+
+Az ebben a dokumentációban bemutatott okosszerződések ennek a kísérletnek az on-chain alapját jelentik. Céljuk, hogy a digitális eszközök tulajdonjogát, eredetét és az azokra vonatkozó szabályokat átláthatóvá, ellenőrizhetővé és érvényesíthetővé tegyék, a játék üzemeltetőjének belső rendszereitől függetlenül.
+
+A végső cél nem annak bizonyítása, hogy a blokklánc kereskedhetővé tehet digitális tárgyakat, hanem annak bemutatása, hogy miként teheti a részvétel révén létrehozott értéket valóssá, tartóssá és kölcsönösen elismerhetővé.
+
+# Rendszerarchitektúra – Áttekintés
 
 Ez a dokumentum a rendszer magas szintű architektúráját és alapelveit írja le. A cél egy **determininsztikus, auditálható és verziókövetett játékrendszer**, ahol az on-chain és off-chain komponensek ugyanazon, nyilvánosan ellenőrizhető szabályrendszerre támaszkodnak.
 
